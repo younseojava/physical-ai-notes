@@ -171,4 +171,14 @@ gpu_sched              69632  2 amdxdna,amdgpu
     ...
     2026-12-14 22:17:18.366405021 [F:onnxruntime:, runner_requests_queue.cpp:178 runner_requests_queue.cpp] -- Error: Failed to create runner: No such library '/home/younsroh/ryzen_ai/venv/lib/python3.12/site-packages/voe/lib/libxrt_core.so.2'
     ```
-    
+  - FIX:
+    ```
+    mkdir -p ~/ryzenai
+    ln -s ~/ryzen_ai/venv ~/ryzenai/venv
+    cp tools/npu/ryzenai-env.sh ~/ryzenai/env.sh
+    bash -c 'source ~/ryzenai/env.sh && cd ~/ryzen_ai/venv/quicktest && python quicktest.py'
+    ```    
+  - Another error:
+    ```
+    2026-12-14 22:46:04.661660225 [F:onnxruntime:, DpuKernelRunner.cpp:2183 DpuKernelRunner.cpp] DPU timeout: (Exception type: St13runtime_error), Timeout layer name:[subgraph___conv1_Conv_output_0_vaip_3_], qds_device::wait() unexpected command state
+    ```
