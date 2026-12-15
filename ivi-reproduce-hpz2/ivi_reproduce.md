@@ -113,3 +113,62 @@ gpu_sched              69632  2 amdxdna,amdgpu
   [Linux]  amdxdna version: 0.7
   [Linux]  Memlock Limit: 12039 MB
   [Linux]  NPU platform: aie2p
+  ```
+  - FIX: Install latest NPU driver. Instruction: https://ryzenai.docs/amd.com/en/latest/linux.html
+    - Download the NPU driver package from [Ryzen AI Linux Drivers](https://download.amd.com/opendownload/RyzenAI/1.9.0/RAI_1.9_Linux_NPU_XRT.zip?_gl=1*t3cyhp*_gcl_au*MTUyNTI4NzUzMi4xNzk3MDMxNDgxLjk0Mzg3OTYwMi4xNzk3MzEzMjcyLjE3OTczMTM2NDk.*_ga*MTE0NDgwODYwMy4xNzk3MDMxNDgy*_ga_5KTY6V8M8J*czE3OTczMTMyMjAkbzgkZzEkdDE3OTczMTM2NDkkajU5JGwwJGgw)
+    - The downloaded file is:  `RAI_1.9_Linux_NPU_SRT.zip`
+    - Extracted files:
+    ```
+    xrt_202620.2.26.89_24.04-amd64-base.deb
+    xrt_202620.2.26.89_24.04-amd64-base-dev.deb
+    xrt_202620.2.26.89_24.04-amd64-npu.deb
+    xrt_plugin.2.26.260102.59.release_24.04-amd64-amdxdna.deb
+    ```
+    - Install with `sudo apt install --fix-broken -y ./xrt_202620.2.26.89_24.04-amd64-base.deb`, etc.
+    - Verify:
+    ```
+    source /opt/xilinx/xrt/setup.sh
+    Autocomplete enabled for the xrt-smi command
+    XILINX_XRT        : /opt/xilinx/xrt
+    PATH              : /opt/xilinx/xrt/bin:/home/younsroh/.local/bin:/home/younsroh/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/    sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/snap/bin:/home/younsroh/.lmstudio/bin
+    LD_LIBRARY_PATH   : /opt/xilinx/xrt/lib
+    PYTHONPATH        : /opt/xilinx/xrt/python
+
+    xrt-smi examine
+    System Configuration
+      OS Name              : Linux
+      Release              : 7.0.0-44-generic
+      Machine              : x86_64
+      CPU Cores            : 32
+      Memory               : 96319 MB
+      Distribution         : Ubuntu 24.04.5 LTS
+      GLIBC                : 2.39
+      Model                : HP Z2 Mini G1a Workstation Desktop PC
+      BIOS Vendor          : HP
+      BIOS Version         : X53 Ver. 01.05.02
+      Processor            : AMD RYZEN AI MAX+ PRO 395 w/ Radeon 8060S
+    
+    XRT
+      Version              : 2.26.89
+      Branch               : HEAD
+      Hash                 : e9db9ab15f10173f8d2fc93ff92ab4c7eb09d2e6
+      Hash Date            : Thu, 13 Aug 2026 13:49:05 -0700
+      amdxdna Version      : 7.0.0-44-generic
+      virtio-pci Version   : 7.0.0-44-generic
+      NPU Firmware Version : 1.0.0.166
+    
+    Device(s) Present
+    |BDF             |Name          |Architecture  |Topology  |
+    |----------------|--------------|--------------|----------|
+    |[0000:c5:00.1]  |RyzenAI-npu5  |aie2p         |6x8       |   <==== NPU device found!
+    ```
+  - FIX 2: Install Ryzen AI software
+  - Installer downloaded under $HOME/Downloads, software installed under $HOME/ryzen_ai
+  - Installation test fails with error:
+    ```
+    cd $HOME/ryzen_ai/venv/quicktest
+    python quicktest.py
+    ...
+    2026-12-14 22:17:18.366405021 [F:onnxruntime:, runner_requests_queue.cpp:178 runner_requests_queue.cpp] -- Error: Failed to create runner: No such library '/home/younsroh/ryzen_ai/venv/lib/python3.12/site-packages/voe/lib/libxrt_core.so.2'
+    ```
+    
