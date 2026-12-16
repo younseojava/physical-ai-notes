@@ -182,3 +182,77 @@ gpu_sched              69632  2 amdxdna,amdgpu
     ```
     2026-12-14 22:46:04.661660225 [F:onnxruntime:, DpuKernelRunner.cpp:2183 DpuKernelRunner.cpp] DPU timeout: (Exception type: St13runtime_error), Timeout layer name:[subgraph___conv1_Conv_output_0_vaip_3_], qds_device::wait() unexpected command state
     ```
+  - Cause: the new NPU driver from `xrt_plugin-amdxdna` was never built, so the in-tree driver (0.7) and the old firmware (1.0.0.166) were still running
+    ```
+    modinfo amdxdna | grep filename
+    filename:       /lib/modules/7.0.0-44-generic/kernel/drivers/accel/amdxdna/amdxdna.ko.zst    <==== in-tree driver, not DKMS
+
+    ls /usr/src | grep -i xdna
+    xrt-amdxdna-2.26.260102.59.release    <==== driver source is installed, but not built
+
+    ls /var/lib/dkms
+    ls: cannot access '/var/lib/dkms': No such file or directory    <==== dkms is not installed
+
+    ls /lib/firmware/amdnpu/17f0_11/
+    1.7_npu.sbin.1.1.2.65  npu.dev.sbin  npu.sbin.1.0.0.166.zst  npu.sbin.zst
+    ```
+    - The new firmware (1.1.2.65, `npu.dev.sbin`) is installed, but only the DKMS driver loads it
+  - FIX 3: Install `dkms` and build the driver
+    ```
+    sudo apt install -y dkms
+    sudo dkms install xrt-amdxdna/2.26.260102.59.release -k $(uname -r)
+    sudo reboot
+    ```
+  - After reboot, the DKMS driver is installed, but the NPU disappears:
+    ```
+    modinfo amdxdna | grep filename
+    filename:       /lib/modules/7.0.0-44-generic/updates/dkms/amdxdna.ko.zst
+
+    "$AI_TOOLS/fastflowlm/flm" validate
+    [Linux]  Kernel: 7.0.0-44-generic
+    [ERROR]  No NPU device found.
+    [Linux]  Memlock Limit: 12039 MB
+    [Linux]  NPU platform: aie2p
+    ```
+  - Cause: Secure Boot is on, and DKMS signed the driver with a local key (MOK) that is not enrolled, so the kernel refuses to load it. The in-tree driver is replaced, so no NPU driver is running and `/dev/accel/accel0` is gone
+    ```
+    mokutil --sb-state
+    SecureBoot enabled
+
+    modinfo amdxdna | grep signer
+    signer:         mt-baekdu-lx Secure Boot Module Signature key
+
+    mokutil --test-key /var/lib/shim-signed/mok/MOK.der
+    /var/lib/shim-signed/mok/MOK.der is not enrolled
+    ```
+  - FIX 4: Enroll the DKMS signing key (needs the local monitor and keyboard; does not work over SSH)
+    ```
+    sudo mokutil --import /var/lib/shim-signed/mok/MOK.der    # set a one-time password
+    sudo reboot
+    ```
+    - At the blue "MOK management" screen (only ~10 seconds): Enroll MOK → Continue → Yes → enter the password → Reboot
+    - Keeps Secure Boot on; later DKMS rebuilds (e.g. after a kernel update) are signed with the same key and load automatically
+  - Verify:
+    ```
+    mokutil --test-key /var/lib/shim-signed/mok/MOK.der
+    /var/lib/shim-signed/mok/MOK.der is already enrolled
+
+    ls -l /dev/accel
+    crw-rw-rw- 1 root render 261, 0 Dec 15 14:33 accel0
+
+    "$AI_TOOLS/fastflowlm/flm" validate
+    [Linux]  Kernel: 7.0.0-44-generic
+    [Linux]  NPU: /dev/accel/accel0 with 8 columns
+    [Linux]  NPU FW Version: 1.1.2.65
+    [Linux]  amdxdna version: 0.16
+    [Linux]  Memlock Limit: 12039 MB
+    [Linux]  NPU platform: aie2p
+
+    xrt-smi examine
+      ...
+      amdxdna Version      : 2.26.260102.59.release_20261022, 6b78ab22364c74e9bc51c667ba11ad087cde4be2
+      NPU Firmware Version : 1.1.2.65    <==== new firmware loaded
+
+    bash -c 'source ~/ryzenai/env.sh && cd ~/ryzen_ai/venv/quicktest && python quicktest.py'
+    ...    <==== completes successfully, no DPU timeout
+    ```
